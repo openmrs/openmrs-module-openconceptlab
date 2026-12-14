@@ -97,6 +97,14 @@ public interface ImportService {
 	@Authorized(PrivilegeConstants.MANAGE_CONCEPTS)
 	Item getLastSuccessfulItemByUrl(String url, CacheService cacheService);
 
+	/**
+	 * @param url the URL of a concept or mapping in OCL
+	 * @return the UUIDs successful imports have recorded for that URL, the most recent one first
+	 */
+	@Transactional(readOnly = true)
+	@Authorized(PrivilegeConstants.MANAGE_CONCEPTS)
+	List<String> getImportedUuidsByUrl(String url);
+
     @Transactional
 	@Authorized(PrivilegeConstants.MANAGE_CONCEPTS)
 	void saveItem(Item item);

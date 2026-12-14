@@ -24,6 +24,7 @@ import org.openmrs.ConceptNumeric;
 import org.openmrs.ConceptReferenceTerm;
 import org.openmrs.ConceptSet;
 import org.openmrs.ConceptSource;
+import org.openmrs.OpenmrsObject;
 import org.openmrs.api.ConceptNameType;
 import org.openmrs.api.ConceptService;
 import org.openmrs.api.DuplicateConceptNameException;
@@ -47,11 +48,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.openmrs.module.openconceptlab.Utils.version5Uuid;
 
@@ -540,13 +544,14 @@ public class Saver {
 
 	Item updateOrAddSetMembersFromOcl(Import update, OclMapping oclMapping, Concept set, Concept member) {
 		Item item = null;
+		String uuid = findOrCreateUuid(oclMapping, set.getConceptSets());
 
 		boolean found = false;
 		Iterator<ConceptSet> it = set.getConceptSets().iterator();
 		while (it.hasNext()) {
 			ConceptSet conceptSet = it.next();
 
-			if (conceptSet.getUuid().equals(oclMapping.getExternalId())) {
+			if (conceptSet.getUuid().equals(uuid)) {
 				found = true;
 
 				if (Boolean.TRUE.equals(oclMapping.getRetired())) {
@@ -567,7 +572,7 @@ public class Saver {
 				ConceptSet conceptSet = new ConceptSet();
 				conceptSet.setConceptSet(set);
 				conceptSet.setConcept(member);
-				conceptSet.setUuid(oclMapping.getExternalId());
+				conceptSet.setUuid(uuid);
 				conceptSet.setSortWeight(getSortWeightForMapping(oclMapping, 1.0));
 				set.getConceptSets().add(conceptSet);
 				item = new Item(update, oclMapping, ItemState.ADDED);
@@ -583,13 +588,14 @@ public class Saver {
 
 	private Item updateOrAddAnswersFromOcl(Import update, OclMapping oclMapping, Concept question, Concept answer) {
 		Item item = null;
+		String uuid = findOrCreateUuid(oclMapping, question.getAnswers());
 
 		boolean found = false;
 		Iterator<ConceptAnswer> it = question.getAnswers().iterator();
 		while (it.hasNext()) {
 			ConceptAnswer conceptAnswer = it.next();
 
-			if (conceptAnswer.getUuid().equals(oclMapping.getExternalId())) {
+			if (conceptAnswer.getUuid().equals(uuid)) {
 				found = true;
 
 				if (Boolean.TRUE.equals(oclMapping.getRetired())) {
@@ -608,7 +614,7 @@ public class Saver {
 		if (!found)
 			if(BooleanUtils.isNotTrue(oclMapping.getRetired())) {
 				ConceptAnswer conceptAnswer = new ConceptAnswer(answer);
-				conceptAnswer.setUuid(oclMapping.getExternalId());
+				conceptAnswer.setUuid(uuid);
 				conceptAnswer.setSortWeight(getSortWeightForMapping(oclMapping, null));
 				question.addAnswer(conceptAnswer);
 				item = new Item(update, oclMapping, ItemState.ADDED);
@@ -617,6 +623,30 @@ public class Saver {
 			}
 
 		return item;
+	}
+
+	/**
+	 * Finds the answer or set member that was created from the given mapping. The external ID of a mapping can
+	 * change between imports, so the UUIDs recorded for its URL by earlier imports are checked as well.
+	 *
+	 * @return the UUID of the existing answer or set member, or the UUID to use for a new one
+	 */
+	private String findOrCreateUuid(OclMapping oclMapping, Collection<? extends OpenmrsObject> existing) {
+		String defaultUuid = oclMapping.getExternalId() != null ? oclMapping.getExternalId()
+				: version5Uuid(oclMapping.getUrl()).toString();
+
+		Set<String> existingUuids = existing.stream().map(OpenmrsObject::getUuid).collect(Collectors.toSet());
+		if (existingUuids.isEmpty() || existingUuids.contains(defaultUuid) || oclMapping.getUrl() == null) {
+			return defaultUuid;
+		}
+
+		String uuidFromUrl = version5Uuid(oclMapping.getUrl()).toString();
+		if (existingUuids.contains(uuidFromUrl)) {
+			return uuidFromUrl;
+		}
+
+		return importService.getImportedUuidsByUrl(oclMapping.getUrl()).stream().filter(existingUuids::contains)
+				.findFirst().orElse(defaultUuid);
 	}
 
 	private Double getSortWeightForMapping(OclMapping oclMapping, Double defaultIfUndefined) {

@@ -332,6 +332,19 @@ public class ImportServiceImpl implements ImportService {
 	}
 
 	@Override
+	@SuppressWarnings("unchecked")
+	public List<String> getImportedUuidsByUrl(String url) {
+		Criteria criteria = getSession().createCriteria(Item.class);
+		criteria.add(Restrictions.eq("hashedUrl", Item.hashUrl(url))); //hashedUrl is indexed to speed up the search
+		criteria.add(Restrictions.eq("url", url));
+		criteria.add(Restrictions.not(Restrictions.eq("state", ItemState.ERROR)));
+		criteria.add(Restrictions.isNotNull("uuid"));
+		criteria.addOrder(Order.desc("itemId"));
+		criteria.setProjection(Projections.property("uuid"));
+		return criteria.list();
+	}
+
+	@Override
 	public void saveItem(Item item) {
 		getSession().saveOrUpdate(item);
 	}

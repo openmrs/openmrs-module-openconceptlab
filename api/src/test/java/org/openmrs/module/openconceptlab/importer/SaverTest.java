@@ -74,6 +74,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasProperty;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
@@ -1028,6 +1029,94 @@ public class SaverTest extends BaseModuleContextSensitiveTest {
 		Concept questionConcept = conceptService.getConceptByUuid("6c1bbb30-55f6-11e4-8ed6-0800200c9a66");
 
 		assertThat(questionConcept.getAnswers(), is(empty()));
+	}
+
+	@Test
+	public void importMapping_shouldRemoveConceptAnswerIfExternalIdChanged() throws Exception {
+		importQuestionAndAnswerConcepts();
+		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, "dde0d8cb-b44b-4901-90e6-e5066488814f", false));
+		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, "5a1b2c3d-b44b-4901-90e6-e5066488814f", true));
+
+		assertThat(importedQuestion().getAnswers(), is(empty()));
+	}
+
+	@Test
+	public void importMapping_shouldUpdateConceptAnswerIfExternalIdChanged() throws Exception {
+		importQuestionAndAnswerConcepts();
+		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, "dde0d8cb-b44b-4901-90e6-e5066488814f", false));
+		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, "5a1b2c3d-b44b-4901-90e6-e5066488814f", false));
+
+		assertThat(importedQuestion().getAnswers(), hasSize(1));
+	}
+
+	@Test
+	public void importMapping_shouldAddAndRemoveConceptAnswerWithoutExternalId() throws Exception {
+		importQuestionAndAnswerConcepts();
+		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, null, false));
+		assertThat(importedQuestion().getAnswers(), hasSize(1));
+
+		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, null, true));
+		assertThat(importedQuestion().getAnswers(), is(empty()));
+	}
+
+	@Test
+	public void importMapping_shouldNotRemoveConceptAnswerAddedByAnotherMapping() throws Exception {
+		importQuestionAndAnswerConcepts();
+		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, "dde0d8cb-b44b-4901-90e6-e5066488814f", false));
+
+		OclMapping otherMapping = newConceptMapping(MapType.Q_AND_A, "5a1b2c3d-b44b-4901-90e6-e5066488814f", true);
+		otherMapping.setUrl("/orgs/CIELTEST/sources/CIELTEST/mappings/10/");
+		importAndSaveMapping(otherMapping);
+
+		assertThat(importedQuestion().getAnswers(), hasSize(1));
+	}
+
+	@Test
+	public void importMapping_shouldRemoveConceptSetMemberIfExternalIdChanged() throws Exception {
+		importQuestionAndAnswerConcepts();
+		importAndSaveMapping(newConceptMapping(MapType.SET, "dde0d8cb-b44b-4901-90e6-e5066488814f", false));
+		importAndSaveMapping(newConceptMapping(MapType.SET, "5a1b2c3d-b44b-4901-90e6-e5066488814f", true));
+
+		assertThat(importedQuestion().getSetMembers(), is(empty()));
+	}
+
+	@Test
+	public void importMapping_shouldAddAndRemoveConceptSetMemberWithoutExternalId() throws Exception {
+		importQuestionAndAnswerConcepts();
+		importAndSaveMapping(newConceptMapping(MapType.SET, null, false));
+		assertThat(importedQuestion().getSetMembers(), hasSize(1));
+
+		importAndSaveMapping(newConceptMapping(MapType.SET, null, true));
+		assertThat(importedQuestion().getSetMembers(), is(empty()));
+	}
+
+	private void importQuestionAndAnswerConcepts() throws Exception {
+		CacheService cacheService = new CacheService(conceptService, oclConceptService);
+		Import update = importService.getLastImport();
+		importService.saveItem(saver.saveConcept(cacheService, update, newOclConcept()));
+		importService.saveItem(saver.saveConcept(cacheService, update, newOtherOclConcept()));
+	}
+
+	private OclMapping newConceptMapping(String mapType, String externalId, boolean retired) {
+		OclMapping oclMapping = new OclMapping();
+		oclMapping.setUrl("/orgs/CIELTEST/sources/CIELTEST/mappings/9/");
+		oclMapping.setExternalId(externalId);
+		oclMapping.setMapType(mapType);
+		oclMapping.setFromConceptUrl("/orgs/CIELTEST/sources/CIELTEST/concepts/1001/");
+		oclMapping.setToConceptUrl("/orgs/CIELTEST/sources/CIELTEST/concepts/1002/");
+		oclMapping.setRetired(retired);
+		return oclMapping;
+	}
+
+	private void importAndSaveMapping(OclMapping oclMapping) {
+		importService.saveItem(saver.saveMapping(new CacheService(conceptService, oclConceptService),
+				importService.getLastImport(), oclMapping));
+		Context.flushSession();
+		Context.clearSession();
+	}
+
+	private Concept importedQuestion() {
+		return conceptService.getConceptByUuid(newOclConcept().getExternalId());
 	}
 
 	@Test
