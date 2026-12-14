@@ -51,6 +51,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -544,14 +545,14 @@ public class Saver {
 
 	Item updateOrAddSetMembersFromOcl(Import update, OclMapping oclMapping, Concept set, Concept member) {
 		Item item = null;
-		String uuid = findOrCreateUuid(oclMapping, set.getConceptSets());
+		Set<String> uuids = findExistingUuids(oclMapping, set.getConceptSets());
 
 		boolean found = false;
 		Iterator<ConceptSet> it = set.getConceptSets().iterator();
 		while (it.hasNext()) {
 			ConceptSet conceptSet = it.next();
 
-			if (conceptSet.getUuid().equals(uuid)) {
+			if (uuids.contains(conceptSet.getUuid())) {
 				found = true;
 
 				if (Boolean.TRUE.equals(oclMapping.getRetired())) {
@@ -561,9 +562,8 @@ public class Saver {
 					item = new Item(update, oclMapping, ItemState.UPDATED);
 					conceptSet.setConcept(member);
 					conceptSet.setSortWeight(getSortWeightForMapping(oclMapping, 1.0));
+					break;
 				}
-
-				break;
 			}
 		}
 
@@ -572,7 +572,7 @@ public class Saver {
 				ConceptSet conceptSet = new ConceptSet();
 				conceptSet.setConceptSet(set);
 				conceptSet.setConcept(member);
-				conceptSet.setUuid(uuid);
+				conceptSet.setUuid(getUuidForMapping(oclMapping));
 				conceptSet.setSortWeight(getSortWeightForMapping(oclMapping, 1.0));
 				set.getConceptSets().add(conceptSet);
 				item = new Item(update, oclMapping, ItemState.ADDED);
@@ -588,14 +588,14 @@ public class Saver {
 
 	private Item updateOrAddAnswersFromOcl(Import update, OclMapping oclMapping, Concept question, Concept answer) {
 		Item item = null;
-		String uuid = findOrCreateUuid(oclMapping, question.getAnswers());
+		Set<String> uuids = findExistingUuids(oclMapping, question.getAnswers());
 
 		boolean found = false;
 		Iterator<ConceptAnswer> it = question.getAnswers().iterator();
 		while (it.hasNext()) {
 			ConceptAnswer conceptAnswer = it.next();
 
-			if (conceptAnswer.getUuid().equals(uuid)) {
+			if (uuids.contains(conceptAnswer.getUuid())) {
 				found = true;
 
 				if (Boolean.TRUE.equals(oclMapping.getRetired())) {
@@ -605,16 +605,15 @@ public class Saver {
 					item = new Item(update, oclMapping, ItemState.UPDATED);
 					conceptAnswer.setAnswerConcept(answer);
 					conceptAnswer.setSortWeight(getSortWeightForMapping(oclMapping, null));
+					break;
 				}
-
-				break;
 			}
 		}
 
 		if (!found)
 			if(BooleanUtils.isNotTrue(oclMapping.getRetired())) {
 				ConceptAnswer conceptAnswer = new ConceptAnswer(answer);
-				conceptAnswer.setUuid(uuid);
+				conceptAnswer.setUuid(getUuidForMapping(oclMapping));
 				conceptAnswer.setSortWeight(getSortWeightForMapping(oclMapping, null));
 				question.addAnswer(conceptAnswer);
 				item = new Item(update, oclMapping, ItemState.ADDED);
@@ -626,27 +625,30 @@ public class Saver {
 	}
 
 	/**
-	 * Finds the answer or set member that was created from the given mapping. The external ID of a mapping can
-	 * change between imports, so the UUIDs recorded for its URL by earlier imports are checked as well.
-	 *
-	 * @return the UUID of the existing answer or set member, or the UUID to use for a new one
+	 * Finds the answers or set members that were created from the given mapping. The external ID of a mapping can
+	 * change between imports, so the UUIDs recorded for its URL by earlier imports are checked as well. An earlier
+	 * import may have added a second entry in that case, so a retired mapping can match more than one.
 	 */
-	private String findOrCreateUuid(OclMapping oclMapping, Collection<? extends OpenmrsObject> existing) {
-		String defaultUuid = oclMapping.getExternalId() != null ? oclMapping.getExternalId()
-				: version5Uuid(oclMapping.getUrl()).toString();
-
+	private Set<String> findExistingUuids(OclMapping oclMapping, Collection<? extends OpenmrsObject> existing) {
 		Set<String> existingUuids = existing.stream().map(OpenmrsObject::getUuid).collect(Collectors.toSet());
-		if (existingUuids.isEmpty() || existingUuids.contains(defaultUuid) || oclMapping.getUrl() == null) {
-			return defaultUuid;
+
+		if (!oclMapping.isRetired() && existingUuids.contains(getUuidForMapping(oclMapping))) {
+			return Collections.singleton(getUuidForMapping(oclMapping));
 		}
 
-		String uuidFromUrl = version5Uuid(oclMapping.getUrl()).toString();
-		if (existingUuids.contains(uuidFromUrl)) {
-			return uuidFromUrl;
+		Set<String> mappingUuids = new HashSet<>();
+		mappingUuids.add(oclMapping.getExternalId());
+		if (oclMapping.getUrl() != null && !existingUuids.isEmpty()) {
+			mappingUuids.add(version5Uuid(oclMapping.getUrl()).toString());
+			mappingUuids.addAll(importService.getImportedUuidsByUrl(oclMapping.getUrl()));
 		}
+		existingUuids.retainAll(mappingUuids);
+		return existingUuids;
+	}
 
-		return importService.getImportedUuidsByUrl(oclMapping.getUrl()).stream().filter(existingUuids::contains)
-				.findFirst().orElse(defaultUuid);
+	private String getUuidForMapping(OclMapping oclMapping) {
+		return oclMapping.getExternalId() != null ? oclMapping.getExternalId()
+				: version5Uuid(oclMapping.getUrl()).toString();
 	}
 
 	private Double getSortWeightForMapping(OclMapping oclMapping, Double defaultIfUndefined) {

@@ -1050,6 +1050,28 @@ public class SaverTest extends BaseModuleContextSensitiveTest {
 	}
 
 	@Test
+	public void importMapping_shouldRemoveAllConceptAnswersAddedForRetiredMapping() throws Exception {
+		importQuestionAndAnswerConcepts();
+		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, "dde0d8cb-b44b-4901-90e6-e5066488814f", false));
+
+		// Earlier imports added the answer again when the external ID of the mapping changed
+		OclMapping changedMapping = newConceptMapping(MapType.Q_AND_A, "5a1b2c3d-b44b-4901-90e6-e5066488814f", false);
+		Concept question = importedQuestion();
+		ConceptAnswer secondAnswer = new ConceptAnswer(conceptService.getConceptByUuid(newOtherOclConcept().getExternalId()));
+		secondAnswer.setUuid(changedMapping.getExternalId());
+		question.addAnswer(secondAnswer);
+		importService.updateConceptWithoutValidation(question);
+		importService.saveItem(new Item(importService.getLastImport(), changedMapping, ItemState.ADDED));
+		Context.flushSession();
+		Context.clearSession();
+		assertThat(importedQuestion().getAnswers(), hasSize(2));
+
+		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, "5a1b2c3d-b44b-4901-90e6-e5066488814f", true));
+
+		assertThat(importedQuestion().getAnswers(), is(empty()));
+	}
+
+	@Test
 	public void importMapping_shouldAddAndRemoveConceptAnswerWithoutExternalId() throws Exception {
 		importQuestionAndAnswerConcepts();
 		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, null, false));
