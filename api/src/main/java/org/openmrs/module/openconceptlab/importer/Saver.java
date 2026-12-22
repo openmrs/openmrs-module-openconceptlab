@@ -236,7 +236,9 @@ public class Saver {
 			setAllowDecimal(numeric, extras);
 		}
 
-		concept.setSet(extras.getIsSet() != null && extras.getIsSet() == 1);
+		// Set members come from CONCEPT-SET mappings, which are skipped when unchanged, so keep the
+		// flag for a concept that already has members.
+		concept.setSet((extras.getIsSet() != null && extras.getIsSet() == 1) || !concept.getSetMembers().isEmpty());
 
 		concept.setRetired(oclConcept.isRetired());
 		if (oclConcept.isRetired()) {

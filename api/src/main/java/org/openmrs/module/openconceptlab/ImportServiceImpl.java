@@ -313,8 +313,7 @@ public class ImportServiceImpl implements ImportService {
 		if (item != null) {
 			switch (item.getType()) {
 				case MAPPING:
-					ConceptMap map = cacheService.getConceptMapByUuid(item.getUuid(), this);
-					if (map == null) {
+					if (!mappingExists(item.getUuid(), cacheService)) {
 						return null;
 					}
 					break;
@@ -329,6 +328,20 @@ public class ImportServiceImpl implements ImportService {
 			}
 		}
 		return item;
+	}
+
+	/**
+	 * A mapping exists if a ConceptMap, ConceptAnswer or ConceptSet has its uuid. Q-AND-A and
+	 * CONCEPT-SET mappings are saved as a ConceptAnswer or ConceptSet, not a ConceptMap.
+	 */
+	private boolean mappingExists(String uuid, CacheService cacheService) {
+		if (cacheService.getConceptMapByUuid(uuid, this) != null) {
+			return true;
+		}
+		if (StringUtils.isBlank(uuid)) {
+			return false;
+		}
+		return conceptService.getConceptAnswerByUuid(uuid) != null || conceptService.getConceptSetByUuid(uuid) != null;
 	}
 
 	@Override
