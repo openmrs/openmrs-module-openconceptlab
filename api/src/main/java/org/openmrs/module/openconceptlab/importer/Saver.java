@@ -456,8 +456,12 @@ public class Saver {
 						// Track what kind of change the incoming item state represents
 						ItemState state;
 
+						// The uuid of the ConceptMap that belongs to this mapping
+						String mapUuid = oclMapping.getExternalId() != null ? oclMapping.getExternalId()
+								: version5Uuid(oclMapping.getUrl()).toString();
+
 						// Get any existing ConceptMap entry by uuid
-						ConceptMap conceptMap = cacheService.getConceptMapByUuid(oclMapping.getExternalId(), importService);
+						ConceptMap conceptMap = cacheService.getConceptMapByUuid(mapUuid, importService);
 
 						// If we find an existing Map by uuid, update it to match the passed in mapping
 						if (conceptMap != null) {
@@ -470,14 +474,20 @@ public class Saver {
 							conceptMap.setConceptReferenceTerm(term);
 							conceptMap.setConceptMapType(mapType);
 						}
-						// If we don't find an existing Map by uuid, look for an exact match on the Concept
-						else {
+						// If we don't find an existing Map by uuid, and the incoming mapping is not retired, look for an
+						// exact match on the Concept, and take it over by giving it this mapping's uuid.
+						// A retired mapping only removes the Map with its own uuid: a matching Map with another uuid
+						// belongs to another mapping, e.g. an active copy of this mapping
+						else if (BooleanUtils.isNotTrue(oclMapping.getRetired())) {
 							for (ConceptMap existingMap : fromConcept.getConceptMappings()) {
 								if (existingMap.getConceptReferenceTerm().equals(term)) {
 									if (existingMap.getConceptMapType().equals(mapType)) {
 										conceptMap = existingMap;
 									}
 								}
+							}
+							if (conceptMap != null) {
+								cacheService.updateConceptMapUuid(conceptMap, mapUuid);
 							}
 						}
 
@@ -494,11 +504,7 @@ public class Saver {
 						else {
 							if (BooleanUtils.isNotTrue(oclMapping.getRetired())) {
 								conceptMap = new ConceptMap();
-								if (oclMapping.getExternalId() != null) {
-									conceptMap.setUuid(oclMapping.getExternalId());
-								} else {
-									conceptMap.setUuid(version5Uuid(oclMapping.getUrl()).toString());
-								}
+								conceptMap.setUuid(mapUuid);
 								conceptMap.setConceptReferenceTerm(term);
 								conceptMap.setConceptMapType(mapType);
 								fromConcept.addConceptMapping(conceptMap);

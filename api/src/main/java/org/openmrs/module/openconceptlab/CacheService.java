@@ -312,6 +312,18 @@ public class CacheService {
 		return conceptMap;
 	}
 
+	/**
+	 * Gives an existing ConceptMap a new uuid, and keeps the cache in step with it
+	 */
+	public void updateConceptMapUuid(ConceptMap conceptMap, String uuid) {
+		if (uuid == null || uuid.equals(conceptMap.getUuid())) {
+			return;
+		}
+		conceptMaps.remove(conceptMap.getUuid());
+		conceptMap.setUuid(uuid);
+		conceptMaps.put(uuid, conceptMap);
+	}
+
 	public Concept getConceptByUuid(String uuid) {
 		if (uuid == null || StringUtils.isBlank(uuid)) {
 			return null;

@@ -1369,6 +1369,82 @@ public class SaverTest extends BaseModuleContextSensitiveTest {
 		assertThat(cm.getConcept(), equalTo(concept));
 		assertThat(cm.getConceptReferenceTerm(), equalTo(term));
 		assertThat(cm.getConceptMapType(), equalTo(mapType));
+		assertThat(cm.getUuid(), is(oclMapping.getExternalId()));
+	}
+
+	@Test
+	public void importMapping_shouldNotRemoveMappingOfActiveCopyWhenRetiredCopyComesAfter() throws Exception {
+		Import update = importService.getLastImport();
+		importService.saveItem(saver.saveConcept(new CacheService(conceptService, oclConceptService), update, newOclConcept()));
+
+		CacheService cacheService = new CacheService(conceptService, oclConceptService);
+		saver.saveMapping(cacheService, update, newSnomedSameAsMapping("2", "aaaaaaaa-0000-4000-8000-000000000002", false));
+		saver.saveMapping(cacheService, update, newSnomedSameAsMapping("1", "aaaaaaaa-0000-4000-8000-000000000001", true));
+
+		assertSingleSnomedSameAsMapping("aaaaaaaa-0000-4000-8000-000000000002");
+	}
+
+	@Test
+	public void importMapping_shouldNotRemoveMappingOfActiveCopyWhenRetiredCopyComesFirst() throws Exception {
+		Import update = importService.getLastImport();
+		importService.saveItem(saver.saveConcept(new CacheService(conceptService, oclConceptService), update, newOclConcept()));
+		saver.saveMapping(new CacheService(conceptService, oclConceptService), update,
+				newSnomedSameAsMapping("2", "aaaaaaaa-0000-4000-8000-000000000002", false));
+
+		CacheService cacheService = new CacheService(conceptService, oclConceptService);
+		saver.saveMapping(cacheService, update, newSnomedSameAsMapping("1", "aaaaaaaa-0000-4000-8000-000000000001", true));
+		assertSingleSnomedSameAsMapping("aaaaaaaa-0000-4000-8000-000000000002");
+
+		saver.saveMapping(cacheService, update, newSnomedSameAsMapping("2", "aaaaaaaa-0000-4000-8000-000000000002", false));
+		assertSingleSnomedSameAsMapping("aaaaaaaa-0000-4000-8000-000000000002");
+	}
+
+	@Test
+	public void importMapping_shouldNotRemoveMappingTakenOverByActiveCopyWhenRetiredCopyHasTheOldUuid() throws Exception {
+		Import update = importService.getLastImport();
+		importService.saveItem(saver.saveConcept(new CacheService(conceptService, oclConceptService), update, newOclConcept()));
+		// the existing map has the uuid of the mapping that is now retired
+		saver.saveMapping(new CacheService(conceptService, oclConceptService), update,
+				newSnomedSameAsMapping("1", "aaaaaaaa-0000-4000-8000-000000000001", false));
+
+		CacheService cacheService = new CacheService(conceptService, oclConceptService);
+		saver.saveMapping(cacheService, update, newSnomedSameAsMapping("2", "aaaaaaaa-0000-4000-8000-000000000002", false));
+		assertSingleSnomedSameAsMapping("aaaaaaaa-0000-4000-8000-000000000002");
+
+		saver.saveMapping(cacheService, update, newSnomedSameAsMapping("1", "aaaaaaaa-0000-4000-8000-000000000001", true));
+		assertSingleSnomedSameAsMapping("aaaaaaaa-0000-4000-8000-000000000002");
+	}
+
+	@Test
+	public void importMapping_shouldRemoveMappingWithoutExternalIdWhenRetired() throws Exception {
+		Import update = importService.getLastImport();
+		importService.saveItem(saver.saveConcept(new CacheService(conceptService, oclConceptService), update, newOclConcept()));
+		saver.saveMapping(new CacheService(conceptService, oclConceptService), update, newSnomedSameAsMapping("1", null, false));
+
+		saver.saveMapping(new CacheService(conceptService, oclConceptService), update, newSnomedSameAsMapping("1", null, true));
+
+		Concept concept = conceptService.getConceptByUuid("6c1bbb30-55f6-11e4-8ed6-0800200c9a66");
+		assertThat(concept.getConceptMappings(), is(empty()));
+	}
+
+	private OclMapping newSnomedSameAsMapping(String id, String externalId, boolean retired) {
+		OclMapping oclMapping = new OclMapping();
+		oclMapping.setUrl("/orgs/CIELTEST/sources/CIELTEST/mappings/" + id + "/");
+		oclMapping.setExternalId(externalId);
+		oclMapping.setMapType("SAME-AS");
+		oclMapping.setFromConceptUrl("/orgs/CIELTEST/sources/CIELTEST/concepts/1001/");
+		oclMapping.setToSourceName("SNOMED CT");
+		oclMapping.setToConceptCode("1001");
+		oclMapping.setRetired(retired);
+		return oclMapping;
+	}
+
+	private void assertSingleSnomedSameAsMapping(String uuid) {
+		Concept concept = conceptService.getConceptByUuid("6c1bbb30-55f6-11e4-8ed6-0800200c9a66");
+		ConceptSource source = conceptService.getConceptSourceByName("SNOMED CT");
+		ConceptMapType mapType = conceptService.getConceptMapTypeByName("SAME_AS");
+		assertThat(concept.getConceptMappings(), contains(hasMapping(source, "1001", mapType)));
+		assertThat(concept.getConceptMappings().iterator().next().getUuid(), is(uuid));
 	}
 
 	
