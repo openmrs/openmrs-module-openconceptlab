@@ -99,7 +99,7 @@ public interface ImportService {
 
 	/**
 	 * @param url the URL of a concept or mapping in OCL
-	 * @return the UUIDs successful imports have recorded for that URL, the most recent one first
+	 * @return the distinct UUIDs successful imports have recorded for that URL, in no particular order
 	 */
 	@Transactional(readOnly = true)
 	@Authorized(PrivilegeConstants.MANAGE_CONCEPTS)

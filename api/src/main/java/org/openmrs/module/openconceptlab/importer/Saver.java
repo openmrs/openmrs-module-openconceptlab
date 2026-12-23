@@ -353,7 +353,7 @@ public class Saver {
 		try {
 				Item oldMappingItem = cacheService.getLastSuccessfulItemByUrl(oclMapping.getUrl(), importService);
 				if (oldMappingItem != null && isMappingUpToDate(oldMappingItem, oclMapping)) {
-					return new Item(update, oclMapping, ItemState.UP_TO_DATE);
+					return newItemForUuid(update, oclMapping, ItemState.UP_TO_DATE, oldMappingItem.getUuid());
 				}
 
 				final Item item;
@@ -559,7 +559,7 @@ public class Saver {
 					item = new Item(update, oclMapping, ItemState.RETIRED);
 					it.remove();
 				} else {
-					item = new Item(update, oclMapping, ItemState.UPDATED);
+					item = newItemForUuid(update, oclMapping, ItemState.UPDATED, conceptSet.getUuid());
 					conceptSet.setConcept(member);
 					conceptSet.setSortWeight(getSortWeightForMapping(oclMapping, 1.0));
 					break;
@@ -575,7 +575,7 @@ public class Saver {
 				conceptSet.setUuid(getUuidForMapping(oclMapping));
 				conceptSet.setSortWeight(getSortWeightForMapping(oclMapping, 1.0));
 				set.getConceptSets().add(conceptSet);
-				item = new Item(update, oclMapping, ItemState.ADDED);
+				item = newItemForUuid(update, oclMapping, ItemState.ADDED, conceptSet.getUuid());
 			} else {
 				item = new Item(update, oclMapping, ItemState.UP_TO_DATE);
 			}
@@ -602,7 +602,7 @@ public class Saver {
 					item = new Item(update, oclMapping, ItemState.RETIRED);
 					it.remove();
 				} else {
-					item = new Item(update, oclMapping, ItemState.UPDATED);
+					item = newItemForUuid(update, oclMapping, ItemState.UPDATED, conceptAnswer.getUuid());
 					conceptAnswer.setAnswerConcept(answer);
 					conceptAnswer.setSortWeight(getSortWeightForMapping(oclMapping, null));
 					break;
@@ -616,7 +616,7 @@ public class Saver {
 				conceptAnswer.setUuid(getUuidForMapping(oclMapping));
 				conceptAnswer.setSortWeight(getSortWeightForMapping(oclMapping, null));
 				question.addAnswer(conceptAnswer);
-				item = new Item(update, oclMapping, ItemState.ADDED);
+				item = newItemForUuid(update, oclMapping, ItemState.ADDED, conceptAnswer.getUuid());
 			} else {
 				item = new Item(update, oclMapping, ItemState.UP_TO_DATE);
 			}
@@ -644,6 +644,16 @@ public class Saver {
 		}
 		existingUuids.retainAll(mappingUuids);
 		return existingUuids;
+	}
+
+	/**
+	 * Records the UUID the mapping has in the database. It can differ from the external ID of the mapping, and it can't
+	 * be changed to match, because newer versions of core don't update the UUID of a saved row.
+	 */
+	private Item newItemForUuid(Import update, OclMapping oclMapping, ItemState state, String uuid) {
+		Item item = new Item(update, oclMapping, state);
+		item.setUuid(uuid);
+		return item;
 	}
 
 	private String getUuidForMapping(OclMapping oclMapping) {

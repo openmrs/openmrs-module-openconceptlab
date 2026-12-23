@@ -1044,9 +1044,16 @@ public class SaverTest extends BaseModuleContextSensitiveTest {
 	public void importMapping_shouldUpdateConceptAnswerIfExternalIdChanged() throws Exception {
 		importQuestionAndAnswerConcepts();
 		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, "dde0d8cb-b44b-4901-90e6-e5066488814f", false));
-		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, "5a1b2c3d-b44b-4901-90e6-e5066488814f", false));
+		Integer answerId = importedQuestion().getAnswers().iterator().next().getConceptAnswerId();
+		OclMapping changedMapping = newConceptMapping(MapType.Q_AND_A, "5a1b2c3d-b44b-4901-90e6-e5066488814f", false);
+		changedMapping.setUpdatedOn(new Date());
+		Item item = importAndSaveMapping(changedMapping);
 
 		assertThat(importedQuestion().getAnswers(), hasSize(1));
+		ConceptAnswer answer = importedQuestion().getAnswers().iterator().next();
+		assertThat(answer.getConceptAnswerId(), is(answerId));
+		assertThat(answer.getUuid(), is(item.getUuid()));
+		assertThat(answer.getAnswerConcept().getUuid(), is(newOtherOclConcept().getExternalId()));
 	}
 
 	@Test
@@ -1074,8 +1081,9 @@ public class SaverTest extends BaseModuleContextSensitiveTest {
 	@Test
 	public void importMapping_shouldAddAndRemoveConceptAnswerWithoutExternalId() throws Exception {
 		importQuestionAndAnswerConcepts();
-		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, null, false));
+		Item item = importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, null, false));
 		assertThat(importedQuestion().getAnswers(), hasSize(1));
+		assertThat(importedQuestion().getAnswers().iterator().next().getUuid(), is(item.getUuid()));
 
 		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, null, true));
 		assertThat(importedQuestion().getAnswers(), is(empty()));
@@ -1100,6 +1108,35 @@ public class SaverTest extends BaseModuleContextSensitiveTest {
 		importAndSaveMapping(newConceptMapping(MapType.SET, "5a1b2c3d-b44b-4901-90e6-e5066488814f", true));
 
 		assertThat(importedQuestion().getSetMembers(), is(empty()));
+	}
+
+	@Test
+	public void importMapping_shouldUpdateConceptSetMemberIfExternalIdChanged() throws Exception {
+		importQuestionAndAnswerConcepts();
+		importAndSaveMapping(newConceptMapping(MapType.SET, "dde0d8cb-b44b-4901-90e6-e5066488814f", false));
+		Integer memberId = importedQuestion().getConceptSets().iterator().next().getConceptSetId();
+		OclMapping changedMapping = newConceptMapping(MapType.SET, "5a1b2c3d-b44b-4901-90e6-e5066488814f", false);
+		changedMapping.setUpdatedOn(new Date());
+		Item item = importAndSaveMapping(changedMapping);
+
+		assertThat(importedQuestion().getConceptSets(), hasSize(1));
+		ConceptSet member = importedQuestion().getConceptSets().iterator().next();
+		assertThat(member.getConceptSetId(), is(memberId));
+		assertThat(member.getUuid(), is(item.getUuid()));
+		assertThat(member.getConcept().getUuid(), is(newOtherOclConcept().getExternalId()));
+	}
+
+	@Test
+	public void importMapping_shouldReturnEachImportedUuidOnce() throws Exception {
+		importQuestionAndAnswerConcepts();
+		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, "dde0d8cb-b44b-4901-90e6-e5066488814f", false));
+		OclMapping changedMapping = newConceptMapping(MapType.Q_AND_A, "5a1b2c3d-b44b-4901-90e6-e5066488814f", false);
+		changedMapping.setUpdatedOn(new Date());
+		importAndSaveMapping(changedMapping);
+		importAndSaveMapping(changedMapping);
+
+		assertThat(importService.getImportedUuidsByUrl("/orgs/CIELTEST/sources/CIELTEST/mappings/9/"),
+				contains("dde0d8cb-b44b-4901-90e6-e5066488814f"));
 	}
 
 	@Test
@@ -1130,11 +1167,13 @@ public class SaverTest extends BaseModuleContextSensitiveTest {
 		return oclMapping;
 	}
 
-	private void importAndSaveMapping(OclMapping oclMapping) {
-		importService.saveItem(saver.saveMapping(new CacheService(conceptService, oclConceptService),
-				importService.getLastImport(), oclMapping));
+	private Item importAndSaveMapping(OclMapping oclMapping) {
+		Item item = saver.saveMapping(new CacheService(conceptService, oclConceptService),
+				importService.getLastImport(), oclMapping);
+		importService.saveItem(item);
 		Context.flushSession();
 		Context.clearSession();
+		return item;
 	}
 
 	private Concept importedQuestion() {

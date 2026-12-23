@@ -339,8 +339,7 @@ public class ImportServiceImpl implements ImportService {
 		criteria.add(Restrictions.eq("url", url));
 		criteria.add(Restrictions.not(Restrictions.eq("state", ItemState.ERROR)));
 		criteria.add(Restrictions.isNotNull("uuid"));
-		criteria.addOrder(Order.desc("itemId"));
-		criteria.setProjection(Projections.property("uuid"));
+		criteria.setProjection(Projections.distinct(Projections.property("uuid")));
 		return criteria.list();
 	}
 
