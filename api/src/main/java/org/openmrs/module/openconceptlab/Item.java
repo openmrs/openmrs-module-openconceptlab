@@ -139,6 +139,10 @@ public class Item {
 		return uuid;
 	}
 	
+	public void setUuid(String uuid) {
+		this.uuid = uuid;
+	}
+	
 	public String getUrl() {
 		return url;
 	}
