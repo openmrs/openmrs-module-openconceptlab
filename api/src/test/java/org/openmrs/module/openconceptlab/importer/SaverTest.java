@@ -1149,6 +1149,30 @@ public class SaverTest extends BaseModuleContextSensitiveTest {
 		assertThat(importedQuestion().getSetMembers(), is(empty()));
 	}
 
+	@Test
+	public void importMapping_shouldTreatEmptyExternalIdOfConceptAnswerAsMissing() throws Exception {
+		importQuestionAndAnswerConcepts();
+		Item item = importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, "", false));
+		String uuid = importedQuestion().getAnswers().iterator().next().getUuid();
+		assertThat(uuid, is(version5Uuid("/orgs/CIELTEST/sources/CIELTEST/mappings/9/").toString()));
+		assertThat(item.getUuid(), is(uuid));
+
+		importAndSaveMapping(newConceptMapping(MapType.Q_AND_A, "", true));
+		assertThat(importedQuestion().getAnswers(), is(empty()));
+	}
+
+	@Test
+	public void importMapping_shouldTreatEmptyExternalIdOfConceptSetMemberAsMissing() throws Exception {
+		importQuestionAndAnswerConcepts();
+		Item item = importAndSaveMapping(newConceptMapping(MapType.SET, "", false));
+		String uuid = importedQuestion().getConceptSets().iterator().next().getUuid();
+		assertThat(uuid, is(version5Uuid("/orgs/CIELTEST/sources/CIELTEST/mappings/9/").toString()));
+		assertThat(item.getUuid(), is(uuid));
+
+		importAndSaveMapping(newConceptMapping(MapType.SET, "", true));
+		assertThat(importedQuestion().getSetMembers(), is(empty()));
+	}
+
 	private void importQuestionAndAnswerConcepts() throws Exception {
 		CacheService cacheService = new CacheService(conceptService, oclConceptService);
 		Import update = importService.getLastImport();

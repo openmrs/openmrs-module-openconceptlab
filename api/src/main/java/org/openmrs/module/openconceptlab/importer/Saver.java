@@ -657,7 +657,7 @@ public class Saver {
 	}
 
 	private String getUuidForMapping(OclMapping oclMapping) {
-		return oclMapping.getExternalId() != null ? oclMapping.getExternalId()
+		return StringUtils.isNotEmpty(oclMapping.getExternalId()) ? oclMapping.getExternalId()
 				: version5Uuid(oclMapping.getUrl()).toString();
 	}
 
